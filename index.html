@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON & Regex Interactive Playground</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0d1117;
+      color: #e6edf3;
+    }
+    code, pre, textarea.mono, input.mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0d1117; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+    .tree-node:hover > .tree-row { background-color: rgba(88, 166, 255, 0.08); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- ====================================================================== -->
+  <!-- SECTION 1: Header & Mode Switcher (ส่วนหัวและปุ่มสลับโหมด JSON / Regex) -->
+  <!-- ====================================================================== -->
+  <header class="border-b border-[#30363d] bg-[#161b22] px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#1f6feb]/20 border border-[#58a6ff]/40 flex items-center justify-center text-[#58a6ff] font-bold text-sm">
+          {}
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold text-[#e6edf3] leading-tight">JSON &amp; Regex Playground</h1>
+          <p class="text-xs text-[#8b949e]">Developer Utility for Tree Inspection, Path Copying &amp; Pattern Testing</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center bg-[#0d1117] p-1 rounded-lg border border-[#30363d]" role="tablist">
+        <button id="tab-json" type="button" role="tab" aria-selected="true"
+          class="px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors bg-[#1f6feb] text-white">
+          JSON Explorer
+        </button>
+        <button id="tab-regex" type="button" role="tab" aria-selected="false"
+          class="px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors text-[#8b949e] hover:text-[#e6edf3]">
+          Regex Tester
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- SECTION 2: Main Workspace (พื้นที่ทำงานหลัก แบ่งเป็น 2 โหมด)             -->
+  <!-- ====================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 flex flex-col gap-4">
+
+    <!-- [MODE A] JSON Tree & Path Explorer -->
+    <section id="panel-json" class="flex-1 flex flex-col gap-3">
+      <!-- Toolbar: ปุ่มจัดรูปแบบ โหลดตัวอย่าง ล้างข้อมูล และแถบสถานะ -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-format" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#e6edf3] transition-colors">
+            Prettify
+          </button>
+          <button id="btn-minify" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#e6edf3] transition-colors">
+            Minify
+          </button>
+          <button id="btn-sample-json" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#58a6ff] transition-colors">
+            Load Sample
+          </button>
+          <button id="btn-clear-json" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#f85149] transition-colors">
+            Clear
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="json-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#238636]/20 text-[#3fb950] border border-[#238636]/40">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#3fb950]"></span>
+            Valid JSON
+          </span>
+          <span id="json-stats" class="text-xs text-[#8b949e] hidden sm:inline"></span>
+        </div>
+      </div>
+
+      <!-- Split Panes: ฝั่งซ้ายสำหรับวาง Raw JSON / ฝั่งขวาสำหรับดู Tree View -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-[480px]">
+        <div class="flex flex-col bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
+          <div class="px-3 py-2 border-b border-[#30363d] flex items-center justify-between bg-[#161b22]">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Raw JSON Input</span>
+            <button id="btn-copy-raw" type="button" class="text-xs text-[#58a6ff] hover:underline">Copy Raw</button>
+          </div>
+          <textarea id="json-input" spellcheck="false"
+            class="mono flex-1 w-full p-3 bg-[#0d1117] text-[#e6edf3] text-xs sm:text-sm leading-relaxed resize-none focus:outline-none min-h-[320px]"
+            placeholder='Paste your JSON here, e.g. {"hello": "world"}'></textarea>
+          <div id="json-error-bar" class="hidden px-3 py-2 bg-[#da3633]/15 border-t border-[#f85149]/40 text-xs text-[#f85149] mono"></div>
+        </div>
+
+        <div class="flex flex-col bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
+          <div class="px-3 py-2 border-b border-[#30363d] flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Interactive Tree (Click node to copy path)</span>
+            <div class="flex items-center gap-2">
+              <input id="tree-search" type="text" placeholder="Filter key/value..."
+                class="px-2 py-1 text-xs rounded bg-[#0d1117] border border-[#30363d] text-[#e6edf3] placeholder-[#6e7681] focus:outline-none focus:border-[#58a6ff] w-32 sm:w-40" />
+              <button id="btn-expand-all" type="button" class="text-xs text-[#8b949e] hover:text-[#e6edf3]">Expand</button>
+              <button id="btn-collapse-all" type="button" class="text-xs text-[#8b949e] hover:text-[#e6edf3]">Collapse</button>
+            </div>
+          </div>
+          <div id="json-tree-container" class="mono flex-1 p-3 bg-[#0d1117] text-xs sm:text-sm overflow-auto min-h-[320px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- [MODE B] Regex Live Tester & Token Explainer -->
+    <section id="panel-regex" class="hidden flex-1 flex flex-col gap-3">
+      <!-- Presets: ปุ่มตัวอย่าง Regex ยอดนิยม -->
+      <div class="flex flex-wrap items-center gap-2 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2">
+        <span class="text-xs font-medium text-[#8b949e] mr-1">Presets:</span>
+        <button type="button" data-preset="email" class="regex-preset px-2.5 py-1 text-xs rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#e6edf3]">Email</button>
+        <button type="button" data-preset="thaiPhone" class="regex-preset px-2.5 py-1 text-xs rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#e6edf3]">Thai Phone</button>
+        <button type="button" data-preset="url" class="regex-preset px-2.5 py-1 text-xs rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#e6edf3]">URL</button>
+        <button type="button" data-preset="isoDate" class="regex-preset px-2.5 py-1 text-xs rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#e6edf3]">ISO Date</button>
+        <button type="button" data-preset="hexColor" class="regex-preset px-2.5 py-1 text-xs rounded-md bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] text-[#e6edf3]">Hex Color</button>
+      </div>
+
+      <!-- Pattern Input & Flags (g, i, m) -->
+      <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-3 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="regex-pattern" class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Regular Expression Pattern</label>
+          <div class="flex items-center gap-3 text-xs">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="flag-g" type="checkbox" checked class="accent-[#1f6feb]" />
+              <span class="mono text-[#e6edf3]">g</span><span class="text-[#8b949e]">(global)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="flag-i" type="checkbox" class="accent-[#1f6feb]" />
+              <span class="mono text-[#e6edf3]">i</span><span class="text-[#8b949e]">(case-insensitive)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="flag-m" type="checkbox" class="accent-[#1f6feb]" />
+              <span class="mono text-[#e6edf3]">m</span><span class="text-[#8b949e]">(multiline)</span>
+            </label>
+          </div>
+        </div>
+        <div class="flex items-center bg-[#0d1117] border border-[#30363d] rounded-md px-3 py-2 focus-within:border-[#58a6ff]">
+          <span class="mono text-[#8b949e] select-none">/</span>
+          <input id="regex-pattern" type="text" spellcheck="false"
+            class="mono flex-1 bg-transparent text-[#79c0ff] text-sm px-1.5 focus:outline-none"
+            placeholder="Enter regex pattern..." />
+          <span class="mono text-[#8b949e] select-none">/<span id="flags-display">g</span></span>
+        </div>
+        <div id="regex-error" class="hidden text-xs text-[#f85149] mono"></div>
+      </div>
+
+      <!-- Test String, Highlighted Output & Token Explainer -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 flex-1">
+        <div class="lg:col-span-2 flex flex-col gap-4">
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden flex flex-col">
+            <div class="px-3 py-2 border-b border-[#30363d] flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Test String</span>
+              <span id="match-count-badge" class="px-2 py-0.5 rounded-full text-xs font-medium bg-[#1f6feb]/20 text-[#58a6ff] border border-[#58a6ff]/30">0 matches</span>
+            </div>
+            <textarea id="regex-test-input" rows="5" spellcheck="false"
+              class="mono w-full p-3 bg-[#0d1117] text-[#e6edf3] text-xs sm:text-sm leading-relaxed resize-y focus:outline-none"
+              placeholder="Enter text to test against your pattern..."></textarea>
+          </div>
+
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden flex flex-col flex-1">
+            <div class="px-3 py-2 border-b border-[#30363d]">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Highlighted Matches</span>
+            </div>
+            <div id="regex-highlight-output" class="mono p-3 bg-[#0d1117] text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words min-h-[140px]"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-4">
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden flex flex-col">
+            <div class="px-3 py-2 border-b border-[#30363d]">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Token Explainer</span>
+            </div>
+            <div id="regex-explainer" class="p-3 bg-[#0d1117] text-xs space-y-2 max-h-[240px] overflow-auto"></div>
+          </div>
+
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden flex flex-col flex-1">
+            <div class="px-3 py-2 border-b border-[#30363d]">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Matched Results</span>
+            </div>
+            <div id="regex-matches-list" class="mono p-3 bg-[#0d1117] text-xs space-y-1.5 max-h-[220px] overflow-auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification (แถบแจ้งเตือนมุมขวาล่างเมื่อคัดลอกสำเร็จ) -->
+  <div id="toast" class="fixed bottom-4 right-4 px-3.5 py-2 rounded-lg bg-[#238636] text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+    Copied to clipboard!
+  </div>
+
+  <script>
+    // =========================================================================
+    // [1] SAMPLE DATA & PRESETS
+    // ข้อมูลตัวอย่างสำหรับ JSON และชุดรูปแบบ Regex สำเร็จรูป
+    // =========================================================================
+    const SAMPLE_JSON = {
+      service: "MarketQuoteAPI",
+      version: "2.4.0",
+      timestamp: "2026-12-07T07:15:00Z",
+      status: "ok",
+      portfolio: {
+        currency: "USD",
+        totalValue: 48250.75,
+        isActive: true,
+        holdings: [
+          { symbol: "NVDA", shares: 40, avgPrice: 118.5, changePct: 2.34 },
+          { symbol: "AAPL", shares: 25, avgPrice: 215.2, changePct: -0.45 },
+          { symbol: "BTC-USD", shares: 0.25, avgPrice: 82400.0, changePct: 4.12 }
+        ]
+      },
+      alerts: null
+    };
+
+    const REGEX_PRESETS = {
+      email: {
+        pattern: "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}",
+        flags: { g: true, i: false, m: false },
+        text: "Contact support@example.com or dev.team99@company.co.th.\nInvalid: user@.com, @domain.org"
+      },
+      thaiPhone: {
+        pattern: "0[689]\\d{1}-?\\d{3}-?\\d{4}",
+        flags: { g: true, i: false, m: false },
+        text: "เบอร์ติดต่อ: 081-234-5678, 0998887766, 062-111-2233\nเบอร์บ้าน: 02-123-4567"
+      },
+      url: {
+        pattern: "https?:\\/\\/[\\w.-]+(?:\\.[a-z]{2,})(?:\\/[^\\s]*)?",
+        flags: { g: true, i: true, m: false },
+        text: "Docs: https://docs.python.org/3/library/re.html\nRepo: http://github.com/username/project"
+      },
+      isoDate: {
+        pattern: "(\\d{4})-(\\d{2})-(\\d{2})",
+        flags: { g: true, i: false, m: false },
+        text: "Release dates: 2026-12-07, 2027-01-15.\nIgnore: 07/12/2026"
+      },
+      hexColor: {
+        pattern: "#(?:[0-9a-fA-F]{3}){1,2}\\b",
+        flags: { g: true, i: false, m: false },
+        text: "Theme colors: #0d1117, #58a6ff, #fff, invalid #12345"
+      }
+    };
+
+    // =========================================================================
+    // [2] APPLICATION STATE & DOM REFERENCES
+    // ตัวแปรเก็บสถานะการทำงานปัจจุบัน และตัวชี้ไปยัง Element บนหน้าเว็บ
+    // =========================================================================
+    let activeTab = "json";
+    let parsedJson = null;              // เก็บ Object ที่แปลงจาก JSON แล้ว
+    let expandedPaths = new Set(["$"]); // เก็บ Path ของโหนดที่กำลังเปิดกางอยู่
+
+    const tabJson = document.getElementById("tab-json");
+    const tabRegex = document.getElementById("tab-regex");
+    const panelJson = document.getElementById("panel-json");
+    const panelRegex = document.getElementById("panel-regex");
+
+    const jsonInput = document.getElementById("json-input");
+    const jsonStatusBadge = document.getElementById("json-status-badge");
+    const jsonStats = document.getElementById("json-stats");
+    const jsonErrorBar = document.getElementById("json-error-bar");
+    const jsonTreeContainer = document.getElementById("json-tree-container");
+    const treeSearch = document.getElementById("tree-search");
+
+    const regexPatternInput = document.getElementById("regex-pattern");
+    const flagG = document.getElementById("flag-g");
+    const flagI = document.getElementById("flag-i");
+    const flagM = document.getElementById("flag-m");
+    const flagsDisplay = document.getElementById("flags-display");
+    const regexError = document.getElementById("regex-error");
+    const regexTestInput = document.getElementById("regex-test-input");
+    const matchCountBadge = document.getElementById("match-count-badge");
+    const regexHighlightOutput = document.getElementById("regex-highlight-output");
+    const regexExplainer = document.getElementById("regex-explainer");
+    const regexMatchesList = document.getElementById("regex-matches-list");
+    const toast = document.getElementById("toast");
+
+    // =========================================================================
+    // [3] UI UTILITIES (Toast Notification, Clipboard & HTML Escaping)
+    // ฟังก์ชันเสริมสำหรับแจ้งเตือน คัดลอกข้อความ และป้องกัน XSS ในการแสดงผล
+    // =========================================================================
+    let toastTimer = null;
+
+    // แสดงข้อความแจ้งเตือนชั่วคราวที่มุมขวาล่าง
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.remove("opacity-0");
+      toast.classList.add("opacity-100");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("opacity-100");
+        toast.classList.add("opacity-0");
+      }, 1800);
+    }
+
+    // คัดลอกข้อความลงคลิปบอร์ด พร้อมระบบสำรอง (fallback) สำหรับเบราว์เซอร์ที่จำกัดสิทธิ์
+    function copyText(text, label = "Copied to clipboard!") {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(label);
+      } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    // แปลงอักขระพิเศษ (<, >, &, ") ให้ปลอดภัยก่อนนำไปใส่ใน innerHTML
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // [4] TAB SWITCHER
+    // ระบบสลับหน้าจอระหว่างโหมด JSON Explorer และ Regex Tester
+    // =========================================================================
+    function switchTab(tab) {
+      activeTab = tab;
+      if (tab === "json") {
+        panelJson.classList.remove("hidden");
+        panelRegex.classList.add("hidden");
+        tabJson.className = "px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors bg-[#1f6feb] text-white";
+        tabRegex.className = "px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors text-[#8b949e] hover:text-[#e6edf3]";
+        tabJson.setAttribute("aria-selected", "true");
+        tabRegex.setAttribute("aria-selected", "false");
+      } else {
+        panelRegex.classList.remove("hidden");
+        panelJson.classList.add("hidden");
+        tabRegex.className = "px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors bg-[#1f6feb] text-white";
+        tabJson.className = "px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors text-[#8b949e] hover:text-[#e6edf3]";
+        tabRegex.setAttribute("aria-selected", "true");
+        tabJson.setAttribute("aria-selected", "false");
+      }
+    }
+    tabJson.addEventListener("click", () => switchTab("json"));
+    tabRegex.addEventListener("click", () => switchTab("regex"));
+
+    // =========================================================================
+    // [5] JSON EXPLORER ENGINE
+    // ส่วนตรวจสอบ JSON, นับจำนวนโหนด, สร้าง Path และวาด Tree View แบบพับเก็บได้
+    // =========================================================================
+
+    // นับจำนวนโหนดทั้งหมดใน JSON แบบ Recursive เพื่อแสดงสถิติ
+    function countNodes(val) {
+      if (val === null || typeof val !== "object") return 1;
+      if (Array.isArray(val)) return 1 + val.reduce((acc, item) => acc + countNodes(item), 0);
+      return 1 + Object.values(val).reduce((acc, item) => acc + countNodes(item), 0);
+    }
+
+    // สร้างสตริง JSONPath สำหรับคลิกคัดลอก (เช่น portfolio.holdings[0].symbol)
+    function formatPathSegment(parentPath, key, isArrayItem) {
+      if (isArrayItem) return `${parentPath}[${key}]`;
+      if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key)) {
+        return parentPath === "$" ? key : `${parentPath}.${key}`;
+      }
+      return `${parentPath}["${key.replace(/"/g, '\\"')}"]`;
+    }
+
+    // ตรวจสอบว่าโหนดหรือลูกหลานตรงกับคำค้นหาหรือไม่
+    function matchesSearch(key, val, query) {
+      if (!query) return true;
+      const q = query.toLowerCase();
+      if (key !== null && String(key).toLowerCase().includes(q)) return true;
+      if (val === null) return "null".includes(q);
+      if (typeof val !== "object") return String(val).toLowerCase().includes(q);
+      if (Array.isArray(val)) return val.some((item, i) => matchesSearch(String(i), item, q));
+      return Object.entries(val).some(([k, v]) => matchesSearch(k, v, q));
+    }
+
+    // วาดโครงสร้าง HTML ของแต่ละโหนดใน Tree View แบบ Recursive
+    function renderTreeNode(key, val, path, isArrayItem, query) {
+      if (query && !matchesSearch(key, val, query)) return "";
+
+      const isObject = val !== null && typeof val === "object";
+      const isArray = Array.isArray(val);
+      const keyHtml = key !== null
+        ? `<span class="text-[#79c0ff]">${isArrayItem ? `[${key}]` : `"${escapeHtml(key)}"`}</span><span class="text-[#8b949e]">: </span>`
+        : "";
+
+      // กรณีเป็นค่าพื้นฐาน (String, Number, Boolean, Null)
+      if (!isObject) {
+        let valHtml = "";
+        if (typeof val === "string") valHtml = `<span class="text-[#a5d6ff]">"${escapeHtml(val)}"</span>`;
+        else if (typeof val === "number") valHtml = `<span class="text-[#f2cc60]">${val}</span>`;
+        else if (typeof val === "boolean") valHtml = `<span class="text-[#ff7b72]">${val}</span>`;
+        else valHtml = `<span class="text-[#8b949e] italic">null</span>`;
+
+        return `
+          <div class="tree-node pl-4">
+            <div class="tree-row flex items-center gap-1.5 py-0.5 px-1.5 rounded cursor-pointer" data-copy-path="${escapeHtml(path)}">
+              <span class="w-3 inline-block"></span>
+              ${keyHtml}${valHtml}
+            </div>
+          </div>`;
+      }
+
+      // กรณีเป็น Object หรือ Array (สามารถกดพับ/กางได้)
+      const entries = isArray ? val.map((v, i) => [String(i), v]) : Object.entries(val);
+      const isExpanded = query ? true : expandedPaths.has(path);
+      const openBracket = isArray ? "[" : "{";
+      const closeBracket = isArray ? "]" : "}";
+      const summary = isArray ? `${entries.length} items` : `${entries.length} keys`;
+
+      let childrenHtml = "";
+      if (isExpanded && entries.length > 0) {
+        childrenHtml = entries.map(([k, v]) => {
+          const childPath = formatPathSegment(path, k, isArray);
+          return renderTreeNode(k, v, childPath, isArray, query);
+        }).join("");
+      }
+
+      return `
+        <div class="tree-node pl-4">
+          <div class="tree-row flex items-center gap-1.5 py-0.5 px-1.5 rounded cursor-pointer" data-copy-path="${escapeHtml(path)}">
+            <button type="button" data-toggle-path="${escapeHtml(path)}" class="w-3.5 h-3.5 flex items-center justify-center text-[#8b949e] hover:text-[#e6edf3] text-[10px] select-none">
+              ${entries.length === 0 ? "" : (isExpanded ? "▼" : "▶")}
+            </button>
+            ${keyHtml}<span class="text-[#8b949e]">${openBracket}</span>
+            ${!isExpanded || entries.length === 0 ? `<span class="text-[#6e7681] text-xs">${summary}</span><span class="text-[#8b949e]">${closeBracket}</span>` : ""}
+          </div>
+          ${isExpanded && entries.length > 0 ? `<div class="border-l border-[#30363d] ml-1.5">${childrenHtml}</div><div class="pl-5 text-[#8b949e]">${closeBracket}</div>` : ""}
+        </div>`;
+    }
+
+    // รวบรวม Path ทั้งหมดสำหรับปุ่ม Expand All
+    function collectAllPaths(val, path = "$", set = new Set(["$"])) {
+      if (val && typeof val === "object") {
+        set.add(path);
+        const isArr = Array.isArray(val);
+        const entries = isArr ? val.map((v, i) => [String(i), v]) : Object.entries(val);
+        for (const [k, v] of entries) {
+          collectAllPaths(v, formatPathSegment(path, k, isArr), set);
+        }
+      }
+      return set;
+    }
+
+    // อัปเดตสถานะความถูกต้องและวาด Tree View ใหม่ทุกครั้งที่ข้อมูลเปลี่ยน
+    function updateJsonView() {
+      const raw = jsonInput.value.trim();
+      if (!raw) {
+        parsedJson = null;
+        jsonStatusBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#30363d]/50 text-[#8b949e] border border-[#30363d]";
+        jsonStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#8b949e]"></span>Empty`;
+        jsonStats.textContent = "";
+        jsonErrorBar.classList.add("hidden");
+        jsonTreeContainer.innerHTML = `<p class="text-[#6e7681] italic">Paste JSON on the left or click "Load Sample".</p>`;
+        return;
+      }
+
+      try {
+        parsedJson = JSON.parse(raw);
+        jsonStatusBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#238636]/20 text-[#3fb950] border border-[#238636]/40";
+        jsonStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#3fb950]"></span>Valid JSON`;
+        jsonStats.textContent = `${countNodes(parsedJson)} nodes · ${new Blob([raw]).size} bytes`;
+        jsonErrorBar.classList.add("hidden");
+
+        const query = treeSearch.value.trim();
+        const html = renderTreeNode(null, parsedJson, "$", false, query);
+        jsonTreeContainer.innerHTML = html || `<p class="text-[#6e7681] italic">No matching keys or values.</p>`;
+      } catch (err) {
+        parsedJson = null;
+        jsonStatusBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#da3633]/20 text-[#f85149] border border-[#f85149]/40";
+        jsonStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#f85149]"></span>Invalid JSON`;
+        jsonStats.textContent = "";
+        jsonErrorBar.textContent = err.message;
+        jsonErrorBar.classList.remove("hidden");
+        jsonTreeContainer.innerHTML = `<p class="text-[#f85149]/80">Fix JSON syntax errors to inspect the tree.</p>`;
+      }
+    }
+
+    // Event Delegation สำหรับคลิกพับ/กาง หรือคัดลอก Path ใน Tree View
+    jsonTreeContainer.addEventListener("click", (e) => {
+      const toggleBtn = e.target.closest("[data-toggle-path]");
+      if (toggleBtn) {
+        e.stopPropagation();
+        const path = toggleBtn.getAttribute("data-toggle-path");
+        if (expandedPaths.has(path)) expandedPaths.delete(path);
+        else expandedPaths.add(path);
+        updateJsonView();
+        return;
+      }
+      const row = e.target.closest("[data-copy-path]");
+      if (row) {
+        const path = row.getAttribute("data-copy-path");
+        copyText(path, `Copied path: ${path}`);
+      }
+    });
+
+    // Event Listeners สำหรับปุ่มควบคุมในโหมด JSON
+    document.getElementById("btn-format").addEventListener("click", () => {
+      if (parsedJson !== null) {
+        jsonInput.value = JSON.stringify(parsedJson, null, 2);
+        updateJsonView();
+      }
+    });
+    document.getElementById("btn-minify").addEventListener("click", () => {
+      if (parsedJson !== null) {
+        jsonInput.value = JSON.stringify(parsedJson);
+        updateJsonView();
+      }
+    });
+    document.getElementById("btn-sample-json").addEventListener("click", () => {
+      jsonInput.value = JSON.stringify(SAMPLE_JSON, null, 2);
+      expandedPaths = new Set(["$", "portfolio", "portfolio.holdings"]);
+      updateJsonView();
+    });
+    document.getElementById("btn-clear-json").addEventListener("click", () => {
+      jsonInput.value = "";
+      treeSearch.value = "";
+      updateJsonView();
+    });
+    document.getElementById("btn-copy-raw").addEventListener("click", () => {
+      if (jsonInput.value) copyText(jsonInput.value, "Copied raw JSON!");
+    });
+    document.getElementById("btn-expand-all").addEventListener("click", () => {
+      if (parsedJson !== null) {
+        expandedPaths = collectAllPaths(parsedJson);
+        updateJsonView();
+      }
+    });
+    document.getElementById("btn-collapse-all").addEventListener("click", () => {
+      expandedPaths = new Set(["$"]);
+      updateJsonView();
+    });
+    jsonInput.addEventListener("input", updateJsonView);
+    treeSearch.addEventListener("input", updateJsonView);
+
+    // =========================================================================
+    // [6] REGEX LIVE TESTER & TOKEN EXPLAINER
+    // ส่วนจับคู่ Regex แบบเรียลไทม์ ไฮไลต์คำที่ตรงเงื่อนไข และแปลสัญลักษณ์ทีละตัว
+    // =========================================================================
+
+    // พจนานุกรมสำหรับแปลสัญลักษณ์ Regex เป็นคำอธิบายที่อ่านเข้าใจง่าย
+    const TOKEN_DICTIONARY = [
+      [/^\^/, "Start of string or line"],
+      [/^\$/, "End of string or line"],
+      [/^\\d/, "Any digit (0–9)"],
+      [/^\\D/, "Any non-digit character"],
+      [/^\\w/, "Word character (a-z, A-Z, 0-9, _)"],
+      [/^\\W/, "Non-word character"],
+      [/^\\s/, "Whitespace character (space, tab, newline)"],
+      [/^\\S/, "Non-whitespace character"],
+      [/^\\b/, "Word boundary"],
+      [/^\\./, (m) => `Escaped literal "${m[1]}"`],
+      [/^\(\?:/, "Non-capturing group start"],
+      [/^\(/, "Capturing group start"],
+      [/^\)/, "Group end"],
+      [/^\[[^\]]+\]/, (m) => `Character class: matches any character in ${m}`],
+      [/^\{\d+,\d*\}/, (m) => `Quantifier: repeat ${m.slice(1, -1)} times`],
+      [/^\{\d+\}/, (m) => `Quantifier: repeat exactly ${m.slice(1, -1)} times`],
+      [/^\+/, "Quantifier: 1 or more times"],
+      [/^\*/, "Quantifier: 0 or more times"],
+      [/^\?/, "Quantifier: 0 or 1 time (optional / lazy)"],
+      [/^\./, "Wildcard: any character except newline"],
+      [/^\|/, "Alternation (OR)"]
+    ];
+
+    // แยกแพทเทิร์น Regex ออกเป็น Token ย่อยๆ พร้อมคำอธิบาย
+    function explainRegex(pattern) {
+      if (!pattern) return [];
+      const items = [];
+      let i = 0;
+      while (i < pattern.length) {
+        const sub = pattern.slice(i);
+        let matched = false;
+        for (const [re, desc] of TOKEN_DICTIONARY) {
+          const m = sub.match(re);
+          if (m) {
+            items.push({
+              token: m[0],
+              desc: typeof desc === "function" ? desc(m[0]) : desc
+            });
+            i += m[0].length;
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) {
+          let lit = pattern[i];
+          while (i + 1 < pattern.length && !/[\\^$.|?*+()[\]{}]/.test(pattern[i + 1])) {
+            i++;
+            lit += pattern[i];
+          }
+          items.push({ token: lit, desc: `Literal text "${lit}"` });
+          i++;
+        }
+      }
+      return items;
+    }
+
+    // ประมวลผล Regex, ไฮไลต์คำที่จับได้ และแสดงรายการผลลัพธ์ทั้งหมด
+    function updateRegexView() {
+      const pattern = regexPatternInput.value;
+      const flags = (flagG.checked ? "g" : "") + (flagI.checked ? "i" : "") + (flagM.checked ? "m" : "");
+      flagsDisplay.textContent = flags || "none";
+      const text = regexTestInput.value;
+
+      // อัปเดตกล่อง Token Explainer
+      const tokens = explainRegex(pattern);
+      regexExplainer.innerHTML = tokens.length
+        ? tokens.map(t => `
+            <div class="flex items-start gap-2 border-b border-[#21262d] pb-1.5 last:border-0">
+              <code class="px-1.5 py-0.5 rounded bg-[#1f6feb]/15 text-[#79c0ff] shrink-0">${escapeHtml(t.token)}</code>
+              <span class="text-[#8b949e]">${escapeHtml(t.desc)}</span>
+            </div>`).join("")
+        : `<p class="text-[#6e7681] italic">Enter a pattern to see token-by-token explanations.</p>`;
+
+      if (!pattern) {
+        regexError.classList.add("hidden");
+        matchCountBadge.textContent = "0 matches";
+        regexHighlightOutput.textContent = text;
+        regexMatchesList.innerHTML = `<p class="text-[#6e7681] italic">No pattern provided.</p>`;
+        return;
+      }
+
+      // คอมไพล์ Regex พร้อมดักจับ Syntax Error
+      let regex;
+      try {
+        regex = new RegExp(pattern, flags);
+        regexError.classList.add("hidden");
+      } catch (err) {
+        regexError.textContent = err.message;
+        regexError.classList.remove("hidden");
+        matchCountBadge.textContent = "Error";
+        regexHighlightOutput.textContent = text;
+        regexMatchesList.innerHTML = `<p class="text-[#f85149]">Invalid regular expression.</p>`;
+        return;
+      }
+
+      // ค้นหาคำที่ตรงเงื่อนไข (จำกัดสูงสุด 500 รายการเพื่อป้องกันค้างกรณี Match ว่าง)
+      const matches = [];
+      if (flags.includes("g")) {
+        let m;
+        let safety = 0;
+        while ((m = regex.exec(text)) !== null && safety < 500) {
+          matches.push({ index: m.index, text: m[0], groups: m.slice(1) });
+          if (m[0].length === 0) regex.lastIndex++;
+          safety++;
+        }
+      } else {
+        const m = regex.exec(text);
+        if (m) matches.push({ index: m.index, text: m[0], groups: m.slice(1) });
+      }
+
+      matchCountBadge.textContent = `${matches.length} ${matches.length === 1 ? "match" : "matches"}`;
+
+      // สร้างข้อความที่มีแถบไฮไลต์สีสลับกัน
+      let outHtml = "";
+      let cursor = 0;
+      matches.forEach((m, idx) => {
+        if (m.index > cursor) {
+          outHtml += escapeHtml(text.slice(cursor, m.index));
+        }
+        const bgClass = idx % 2 === 0
+          ? "bg-[#1f6feb]/35 border-b-2 border-[#58a6ff] text-[#e6edf3]"
+          : "bg-[#238636]/35 border-b-2 border-[#3fb950] text-[#e6edf3]";
+        outHtml += `<mark class="${bgClass} rounded-sm px-0.5">${escapeHtml(m.text || "∅")}</mark>`;
+        cursor = m.index + m.text.length;
+      });
+      if (cursor < text.length) outHtml += escapeHtml(text.slice(cursor));
+      regexHighlightOutput.innerHTML = outHtml || `<span class="text-[#6e7681] italic">No text to test.</span>`;
+
+      // แสดงรายละเอียด Match และ Captured Groups ทางด้านขวา
+      regexMatchesList.innerHTML = matches.length
+        ? matches.map((m, idx) => `
+            <div class="p-2 rounded bg-[#161b22] border border-[#30363d]">
+              <div class="flex items-center justify-between text-[#8b949e] mb-0.5">
+                <span>Match #${idx + 1}</span>
+                <span>index ${m.index}</span>
+              </div>
+              <div class="text-[#3fb950] break-all">${escapeHtml(m.text)}</div>
+              ${m.groups.length ? `<div class="mt-1 text-[11px] text-[#79c0ff]">Groups: ${m.groups.map((g, gi) => `$${gi + 1}=${escapeHtml(g ?? "undefined")}`).join(", ")}</div>` : ""}
+            </div>`).join("")
+        : `<p class="text-[#6e7681] italic">No matches found.</p>`;
+    }
+
+    // โหลด Preset ตัวอย่างตามปุ่มที่ผู้ใช้กด
+    function loadRegexPreset(key) {
+      const p = REGEX_PRESETS[key];
+      if (!p) return;
+      regexPatternInput.value = p.pattern;
+      flagG.checked = p.flags.g;
+      flagI.checked = p.flags.i;
+      flagM.checked = p.flags.m;
+      regexTestInput.value = p.text;
+      updateRegexView();
+    }
+
+    document.querySelectorAll(".regex-preset").forEach(btn => {
+      btn.addEventListener("click", () => loadRegexPreset(btn.getAttribute("data-preset")));
+    });
+    [regexPatternInput, regexTestInput].forEach(el => el.addEventListener("input", updateRegexView));
+    [flagG, flagI, flagM].forEach(el => el.addEventListener("change", updateRegexView));
+
+    // =========================================================================
+    // [7] APP INITIALIZATION
+    // กำหนดค่าเริ่มต้นให้ทั้งโหมด JSON และ Regex พร้อมใช้งานทันทีเมื่อเปิดหน้าเว็บ
+    // =========================================================================
+    jsonInput.value = JSON.stringify(SAMPLE_JSON, null, 2);
+    expandedPaths = new Set(["$", "portfolio", "portfolio.holdings"]);
+    updateJsonView();
+    loadRegexPreset("email");
+  </script>
+</body>
+</html>
