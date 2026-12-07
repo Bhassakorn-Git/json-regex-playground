@@ -1,5 +1,7 @@
 # JSON & Regex Interactive Playground (เครื่องมือตรวจสอบ JSON และทดสอบ Regex)
 
+[[https://img.shields.io/badge/Live%20Demo-Open%20Playground-238636?style=for-the-badge]](https://bhassakorn-git.github.io/json-regex-playground/)
+
 **ภาษา:** [English](README.md) | ภาษาไทย
 
 เครื่องมือสำหรับนักพัฒนาในโทนสี Dark Mode สร้างด้วย **Vanilla JavaScript** และ **Tailwind CSS** ภายในไฟล์ HTML เดียวแบบครบวงจร ออกแบบมาเพื่อช่วยจัดระเบียบข้อมูล JSON ที่ได้จาก API คัดลอก Path ไปใช้งานต่อทันที และทดสอบสูตร Regular Expression (Regex) พร้อมคำอธิบายสัญลักษณ์แบบเรียลไทม์
