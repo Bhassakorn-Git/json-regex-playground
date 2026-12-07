@@ -1,6 +1,6 @@
 # JSON & Regex Interactive Playground (เครื่องมือตรวจสอบ JSON และทดสอบ Regex)
 
-[[https://img.shields.io/badge/Live%20Demo-Open%20Playground-238636?style=for-the-badge]](https://bhassakorn-git.github.io/json-regex-playground/)
+<a href="https://bhassakorn-git.github.io/json-regex-playground/"><img src="https://img.shields.io/badge/Live%20Demo-Open%20Playground-238636?style=for-the-badge" alt="Live Demo"></a>
 
 **ภาษา:** [English](README.md) | ภาษาไทย
 
