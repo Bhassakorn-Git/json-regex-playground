@@ -2,7 +2,7 @@
 
 [[https://img.shields.io/badge/Live%20Demo-Open%20Playground-238636?style=for-the-badge]](https://bhassakorn-git.github.io/json-regex-playground/)
 
-**Language:** English | [ภาษาไทย (Thai)](README_TH.md)
+**Language:** English | [ภาษาไทย (Thai)](README_th.md)
 
 A lightweight, dark-mode developer utility built with **Vanilla JavaScript** and **Tailwind CSS** in a single self-contained HTML file. Designed for inspecting nested API JSON payloads, copying exact JSONPaths, and testing Regular Expressions with real-time token explanations.
 
